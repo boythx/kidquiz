@@ -21,6 +21,7 @@
   #clock { font-size:48px; font-variant-numeric:tabular-nums; }
   #q.thai { font-size:96px; margin:8px 0; }
   #hint { font-size:28px; }
+  #q.long { font-size:52px; }
   #choices { display:grid; gap:12px; }
   [hidden] { display:none !important; }
 </style>
@@ -45,7 +46,7 @@
   </section>
 </main>
 <script>
-const TARGET = 5;
+const TARGET = 10;
 const $ = id => document.getElementById(id);
 const rand = n => 1 + Math.floor(Math.random() * n);
 let score = 0, answer = "", result = 0;
@@ -63,17 +64,44 @@ const WORDS = [
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 let deck = [], correct = "";
 
-// ข้อที่ 2 และ 4 เป็นภาษาไทย ที่เหลือเป็นเลข
+// มาตราตัวสะกด: [คำ, มาตรา]
+const MATRA = [
+  ["นก","แม่กก"], ["เมฆ","แม่กก"], ["ยุง","แม่กง"], ["ช้าง","แม่กง"], ["ฟัน","แม่กน"], ["ช้อน","แม่กน"],
+  ["ส้ม","แม่กม"], ["ร่ม","แม่กม"], ["กบ","แม่กบ"], ["ภาพ","แม่กบ"], ["มด","แม่กด"], ["รถ","แม่กด"],
+  ["ควาย","แม่เกย"], ["กล้วย","แม่เกย"], ["แมว","แม่เกอว"], ["ดาว","แม่เกอว"]
+];
+let matraDeck = [];
+
+// ข้อคู่เป็นภาษาไทย ข้อคี่เป็นเลข (อย่างละ 5 ข้อ)
 function next() {
   const thai = score % 2 === 1;
   $("pad").hidden = $("ans").hidden = thai;
   $("choices").hidden = $("hint").hidden = !thai;
   $("q").classList.toggle("thai", thai);
+  $("q").classList.remove("long");
   $("count").textContent = `ข้อที่ ${score + 1} จาก ${TARGET}`;
   if (thai) nextThai(); else nextMath();
 }
 
+function showChoices(choices) {
+  $("choices").replaceChildren(...choices.map(c => {
+    const btn = document.createElement("button");
+    btn.textContent = c;
+    btn.onclick = () => grade(String(c) === String(correct), correct);
+    return btn;
+  }));
+}
+
 function nextThai() {
+  if (Math.random() < 0.5) {
+    if (!matraDeck.length) matraDeck = shuffle(MATRA);
+    const [word, matra] = matraDeck.pop();
+    correct = matra;
+    $("q").textContent = word;
+    $("hint").textContent = "สะกดด้วยมาตราอะไร";
+    const others = shuffle([...new Set(MATRA.map(m => m[1]).filter(m => m !== matra))]).slice(0, 2);
+    return showChoices(shuffle([matra, ...others]));
+  }
   if (!deck.length) deck = shuffle(WORDS);
   const [pic, word, w1, w2, first] = deck.pop();
   const spelling = !first || Math.random() < 0.5;
@@ -82,12 +110,7 @@ function nextThai() {
     : shuffle([...new Set(WORDS.map(w => w[4]).filter(c => c && c !== first))]).slice(0, 2);
   $("q").textContent = pic;
   $("hint").textContent = spelling ? "คำไหนเขียนถูก" : `"${word}" ขึ้นต้นด้วยตัวอะไร`;
-  $("choices").replaceChildren(...shuffle([correct, ...others]).map(c => {
-    const btn = document.createElement("button");
-    btn.textContent = c;
-    btn.onclick = () => grade(c === correct, correct);
-    return btn;
-  }));
+  showChoices(shuffle([correct, ...others]));
 }
 
 // ตอบผิดจะเฉลยและพัก 3 วินาที กันการกดเดา
@@ -99,11 +122,30 @@ function grade(ok, solution) {
   setTimeout(() => { buttons.forEach(b => b.disabled = false); $("msg").textContent = ""; next(); }, 3000);
 }
 
-// โจทย์เลข ป.1: บวกลบ ผลลัพธ์ไม่เกิน 20
+// โจทย์เลข ป.1 เทอม 2: จำนวนไม่เกิน 100 บวกลบไม่มีการทดหรือยืม
 function nextMath() {
-  const a = rand(10), b = rand(10);
-  if (Math.random() < 0.5) { result = a + b; $("q").textContent = `${a} + ${b} = ?`; }
-  else { result = a; $("q").textContent = `${a + b} − ${b} = ?`; }
+  const type = Math.floor(Math.random() * 5);
+  const t = rand(8), o = rand(8);                    // หลักสิบ หลักหน่วย
+  const t2 = rand(9 - t), o2 = rand(9 - o);
+  const x = 10 * t + o, y = 10 * t2 + o2;
+  let text, hint = "";
+  if (type === 0) { result = x + y; text = `${x} + ${y} = ?`; }
+  else if (type === 1) { result = x; text = `${x + y} − ${y} = ?`; }
+  else if (type === 2) {                             // นับเพิ่มทีละ 2, 5, 10
+    const step = [2, 5, 10][rand(3) - 1], start = step * rand(5);
+    result = start + 3 * step;
+    text = `${start}, ${start + step}, ${start + 2 * step}, ?`; hint = "จำนวนต่อไปคืออะไร";
+  } else if (type === 3) {                           // ค่าประจำหลัก
+    result = 10 * t + o; text = `${t} สิบ ${o} หน่วย`; hint = "คือจำนวนอะไร";
+  } else {                                           // เปรียบเทียบจำนวน
+    const m = 10 + rand(89);
+    let n = 10 + rand(89);
+    if (n === m) n = m - 1;
+    result = Math.max(m, n); text = `${m}   ${n}`; hint = "จำนวนไหนมากกว่า";
+  }
+  $("q").textContent = text;
+  $("q").classList.toggle("long", type === 2 || type === 3);
+  $("hint").textContent = hint; $("hint").hidden = !hint;
   answer = ""; $("ans").textContent = "";
 }
 
@@ -136,14 +178,14 @@ function finish() {
   if (k === "ส่ง") btn.className = "ok";
   btn.onclick = () => {
     if (k === "ส่ง") return check();
-    answer = k === "ลบ" ? answer.slice(0, -1) : (answer + k).slice(0, 2);
+    answer = k === "ลบ" ? answer.slice(0, -1) : (answer + k).slice(0, 3);
     $("ans").textContent = answer;
   };
   $("pad").appendChild(btn);
 });
 
 $("again").onclick = () => {
-  score = 0; deck = []; $("msg").textContent = "";
+  score = 0; deck = []; matraDeck = []; $("msg").textContent = "";
   $("done").hidden = true; $("quiz").hidden = false; next();
 };
 setInterval(tick, 1000); tick(); next();
