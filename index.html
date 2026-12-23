@@ -16,6 +16,7 @@
   #msg { font-size:26px; min-height:36px; margin:12px 0; }
   #pad { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
   button { font-size:36px; padding:18px; border:0; border-radius:16px; background:#fff; box-shadow:0 3px 0 #ccc; color:#222; }
+  button:disabled { opacity:.6; }
   button.ok { background:#2e9e4f; color:#fff; }
   #done { background:#2e9e4f; color:#fff; border-radius:24px; padding:32px 16px; }
   #clock { font-size:48px; font-variant-numeric:tabular-nums; }
@@ -31,8 +32,9 @@
 <main>
   <section id="menu">
     <h1>เลือกวิชา</h1>
-    <button data-subject="math">🔢 เลข</button>
-    <button data-subject="thai">📖 ภาษาไทย</button>
+    <p id="need">ต้องทำผ่านทั้งสองวิชา</p>
+    <button data-subject="math" data-label="🔢 เลข">🔢 เลข</button>
+    <button data-subject="thai" data-label="📖 ภาษาไทย">📖 ภาษาไทย</button>
   </section>
   <section id="quiz" hidden>
     <h1 id="count"></h1>
@@ -48,7 +50,7 @@
     <p id="info"></p>
     <div id="clock"></div>
     <p>เอาหน้านี้ให้พ่อแม่ดู</p>
-    <button id="again">กลับไปเลือกวิชา</button>
+    <button id="again">เริ่มรอบใหม่</button>
   </section>
 </main>
 <script>
@@ -79,6 +81,7 @@ const MATRA = [
 let matraDeck = [];
 
 let subject = "math";
+const passed = new Set();   // วิชาที่ผ่านแล้วในรอบนี้
 function next() {
   const thai = subject === "thai";
   $("pad").hidden = $("ans").hidden = thai;
@@ -172,9 +175,23 @@ function check() {
   grade(Number(answer) === result, result);
 }
 
+// ล้างคะแนนแล้วกลับหน้าเลือกวิชา วิชาที่ผ่านแล้วกดซ้ำไม่ได้
+function showMenu() {
+  score = 0; deck = []; matraDeck = []; $("msg").textContent = "";
+  document.querySelectorAll("#menu button").forEach(btn => {
+    const ok = passed.has(btn.dataset.subject);
+    btn.disabled = ok;
+    btn.textContent = btn.dataset.label + (ok ? " ✅ ผ่านแล้ว" : "");
+  });
+  $("need").textContent = passed.size ? "เก่งมาก! เหลืออีกหนึ่งวิชา" : "ต้องทำผ่านทั้งสองวิชา";
+  $("quiz").hidden = $("done").hidden = true; $("menu").hidden = false;
+}
+
 function finish() {
+  passed.add(subject);
+  if (passed.size < 2) return showMenu();
   const passedAt = new Date().toLocaleString("th-TH", { dateStyle: "long", timeStyle: "short" });
-  $("info").textContent = `วิชา${subject === "thai" ? "ภาษาไทย" : "เลข"} ผ่านเมื่อ ${passedAt} (รอบที่ ${addRound()} ของวันนี้)`;
+  $("info").textContent = `ผ่านทั้งเลขและภาษาไทย เมื่อ ${passedAt} (รอบที่ ${addRound()} ของวันนี้)`;
   $("quiz").hidden = true; $("done").hidden = false;
 }
 
@@ -191,8 +208,7 @@ function finish() {
 });
 
 $("again").onclick = () => {
-  score = 0; deck = []; matraDeck = []; $("msg").textContent = "";
-  $("done").hidden = true; $("menu").hidden = false;
+  passed.clear(); showMenu();
 };
 document.querySelectorAll("#menu button").forEach(btn => {
   btn.onclick = () => {
