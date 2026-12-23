@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ข้อสอบ">
+<title>ข้อสอบก่อนเล่น</title>
+<style>
+  body { margin:0; font-family:-apple-system,sans-serif; background:#fff8e7; color:#222; text-align:center;
+         touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  main { max-width:520px; margin:0 auto; padding:24px 16px; }
+  h1 { font-size:32px; margin:8px 0; }
+  #q { font-size:72px; font-weight:bold; margin:20px 0; }
+  #ans { font-size:56px; min-height:72px; border-bottom:4px solid #888; width:200px; margin:0 auto; }
+  #msg { font-size:26px; min-height:36px; margin:12px 0; }
+  #pad { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  button { font-size:36px; padding:18px; border:0; border-radius:16px; background:#fff; box-shadow:0 3px 0 #ccc; color:#222; }
+  button.ok { background:#2e9e4f; color:#fff; }
+  #done { background:#2e9e4f; color:#fff; border-radius:24px; padding:32px 16px; }
+  #clock { font-size:48px; font-variant-numeric:tabular-nums; }
+  #q.thai { font-size:96px; margin:8px 0; }
+  #hint { font-size:28px; }
+  #choices { display:grid; gap:12px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="quiz">
+    <h1 id="count"></h1>
+    <div id="q"></div>
+    <div id="hint"></div>
+    <div id="ans"></div>
+    <div id="msg" aria-live="polite"></div>
+    <div id="pad"></div>
+    <div id="choices"></div>
+  </section>
+  <section id="done" hidden>
+    <h1>เก่งมาก! ทำผ่านแล้ว</h1>
+    <p id="info"></p>
+    <div id="clock"></div>
+    <p>เอาหน้านี้ให้พ่อแม่ดู</p>
+    <button id="again">เริ่มรอบใหม่</button>
+  </section>
+</main>
+<script>
+const TARGET = 5;
+const $ = id => document.getElementById(id);
+const rand = n => 1 + Math.floor(Math.random() * n);
+let score = 0, answer = "", result = 0;
+
+// คำศัพท์ ป.1: [รูป, คำที่ถูก, สะกดผิด 1, สะกดผิด 2, พยัญชนะต้น (เว้นว่างถ้าเป็นอักษรนำ)]
+const WORDS = [
+  ["🐔","ไก่","ใก่","ไก้","ก"], ["🐟","ปลา","ปา","ปรา","ป"], ["🐘","ช้าง","ช่าง","ซ้าง","ช"],
+  ["🐶","หมา","มา","ม้า",""], ["🐱","แมว","เมว","แมง","ม"], ["🐜","มด","หมด","มต","ม"],
+  ["🐢","เต่า","เต้า","เตา","ต"], ["🐍","งู","งุ","งู่","ง"], ["🦀","ปู","ปุ","ปู่","ป"],
+  ["🐴","ม้า","มา","หมา","ม"], ["🚗","รถ","รด","รท","ร"], ["⭐","ดาว","ดาง","ดาม","ด"],
+  ["🥚","ไข่","ใข่","ไข้","ข"], ["🐒","ลิง","ริง","ลิน","ล"], ["🐮","วัว","วัล","วัง","ว"],
+  ["👁️","ตา","ต่า","ต้า","ต"], ["✋","มือ","มื่อ","มืน","ม"], ["🏠","บ้าน","บาน","บ่าน","บ"],
+  ["⛵","เรือ","เลือ","เรื่อ","ร"], ["🐷","หมู","มู","หมุ",""]
+];
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+let deck = [], correct = "";
+
+// ข้อที่ 2 และ 4 เป็นภาษาไทย ที่เหลือเป็นเลข
+function next() {
+  const thai = score % 2 === 1;
+  $("pad").hidden = $("ans").hidden = thai;
+  $("choices").hidden = $("hint").hidden = !thai;
+  $("q").classList.toggle("thai", thai);
+  $("count").textContent = `ข้อที่ ${score + 1} จาก ${TARGET}`;
+  if (thai) nextThai(); else nextMath();
+}
+
+function nextThai() {
+  if (!deck.length) deck = shuffle(WORDS);
+  const [pic, word, w1, w2, first] = deck.pop();
+  const spelling = !first || Math.random() < 0.5;
+  correct = spelling ? word : first;
+  const others = spelling ? [w1, w2]
+    : shuffle([...new Set(WORDS.map(w => w[4]).filter(c => c && c !== first))]).slice(0, 2);
+  $("q").textContent = pic;
+  $("hint").textContent = spelling ? "คำไหนเขียนถูก" : `"${word}" ขึ้นต้นด้วยตัวอะไร`;
+  $("choices").replaceChildren(...shuffle([correct, ...others]).map(c => {
+    const btn = document.createElement("button");
+    btn.textContent = c;
+    btn.onclick = () => grade(c === correct, correct);
+    return btn;
+  }));
+}
+
+// ตอบผิดจะเฉลยและพัก 3 วินาที กันการกดเดา
+function grade(ok, solution) {
+  if (ok) { score++; $("msg").textContent = "ถูกต้อง ✅"; return score < TARGET ? next() : finish(); }
+  $("msg").textContent = `ยังไม่ถูก คำตอบคือ ${solution}`;
+  const buttons = document.querySelectorAll("#pad button, #choices button");
+  buttons.forEach(b => b.disabled = true);
+  setTimeout(() => { buttons.forEach(b => b.disabled = false); $("msg").textContent = ""; next(); }, 3000);
+}
+
+// โจทย์เลข ป.1: บวกลบ ผลลัพธ์ไม่เกิน 20
+function nextMath() {
+  const a = rand(10), b = rand(10);
+  if (Math.random() < 0.5) { result = a + b; $("q").textContent = `${a} + ${b} = ?`; }
+  else { result = a; $("q").textContent = `${a + b} − ${b} = ?`; }
+  answer = ""; $("ans").textContent = "";
+}
+
+// นับจำนวนรอบที่ผ่านในวันนี้ เก็บในเครื่อง
+function addRound() {
+  const today = new Date().toDateString();
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem("rounds")) || {}; } catch {}
+  const n = data.day === today ? data.n + 1 : 1;
+  try { localStorage.setItem("rounds", JSON.stringify({ day: today, n })); } catch {}
+  return n;
+}
+
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("th-TH"); }
+
+function check() {
+  if (!answer) return;
+  grade(Number(answer) === result, result);
+}
+
+function finish() {
+  const passedAt = new Date().toLocaleString("th-TH", { dateStyle: "long", timeStyle: "short" });
+  $("info").textContent = `ผ่านเมื่อ ${passedAt} (รอบที่ ${addRound()} ของวันนี้)`;
+  $("quiz").hidden = true; $("done").hidden = false;
+}
+
+["1","2","3","4","5","6","7","8","9","ลบ","0","ส่ง"].forEach(k => {
+  const btn = document.createElement("button");
+  btn.textContent = k;
+  if (k === "ส่ง") btn.className = "ok";
+  btn.onclick = () => {
+    if (k === "ส่ง") return check();
+    answer = k === "ลบ" ? answer.slice(0, -1) : (answer + k).slice(0, 2);
+    $("ans").textContent = answer;
+  };
+  $("pad").appendChild(btn);
+});
+
+$("again").onclick = () => {
+  score = 0; deck = []; $("msg").textContent = "";
+  $("done").hidden = true; $("quiz").hidden = false; next();
+};
+setInterval(tick, 1000); tick(); next();
+</script>
+</body>
+</html>
