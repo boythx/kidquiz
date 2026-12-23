@@ -23,12 +23,18 @@
   #hint { font-size:28px; }
   #q.long { font-size:52px; }
   #choices { display:grid; gap:12px; }
+  #menu button { display:block; width:100%; font-size:44px; padding:32px; margin:16px 0; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <main>
-  <section id="quiz">
+  <section id="menu">
+    <h1>เลือกวิชา</h1>
+    <button data-subject="math">🔢 เลข</button>
+    <button data-subject="thai">📖 ภาษาไทย</button>
+  </section>
+  <section id="quiz" hidden>
     <h1 id="count"></h1>
     <div id="q"></div>
     <div id="hint"></div>
@@ -42,7 +48,7 @@
     <p id="info"></p>
     <div id="clock"></div>
     <p>เอาหน้านี้ให้พ่อแม่ดู</p>
-    <button id="again">เริ่มรอบใหม่</button>
+    <button id="again">กลับไปเลือกวิชา</button>
   </section>
 </main>
 <script>
@@ -72,9 +78,9 @@ const MATRA = [
 ];
 let matraDeck = [];
 
-// ข้อคู่เป็นภาษาไทย ข้อคี่เป็นเลข (อย่างละ 5 ข้อ)
+let subject = "math";
 function next() {
-  const thai = score % 2 === 1;
+  const thai = subject === "thai";
   $("pad").hidden = $("ans").hidden = thai;
   $("choices").hidden = $("hint").hidden = !thai;
   $("q").classList.toggle("thai", thai);
@@ -168,7 +174,7 @@ function check() {
 
 function finish() {
   const passedAt = new Date().toLocaleString("th-TH", { dateStyle: "long", timeStyle: "short" });
-  $("info").textContent = `ผ่านเมื่อ ${passedAt} (รอบที่ ${addRound()} ของวันนี้)`;
+  $("info").textContent = `วิชา${subject === "thai" ? "ภาษาไทย" : "เลข"} ผ่านเมื่อ ${passedAt} (รอบที่ ${addRound()} ของวันนี้)`;
   $("quiz").hidden = true; $("done").hidden = false;
 }
 
@@ -186,9 +192,15 @@ function finish() {
 
 $("again").onclick = () => {
   score = 0; deck = []; matraDeck = []; $("msg").textContent = "";
-  $("done").hidden = true; $("quiz").hidden = false; next();
+  $("done").hidden = true; $("menu").hidden = false;
 };
-setInterval(tick, 1000); tick(); next();
+document.querySelectorAll("#menu button").forEach(btn => {
+  btn.onclick = () => {
+    subject = btn.dataset.subject;
+    $("menu").hidden = true; $("quiz").hidden = false; next();
+  };
+});
+setInterval(tick, 1000); tick();
 </script>
 </body>
 </html>
